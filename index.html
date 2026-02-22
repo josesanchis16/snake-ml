@@ -1,0 +1,1082 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Snake AI - Neural Network + Genetic Algorithm</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #0f0f1a;
+        color: #e0e0e0;
+        font-family: "Segoe UI", monospace;
+        display: flex;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      #sidebar {
+        width: 280px;
+        min-width: 280px;
+        background: #161625;
+        border-right: 1px solid #2a2a45;
+        padding: 16px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      #main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 16px;
+      }
+
+      h1 {
+        font-size: 15px;
+        color: #a78bfa;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        border-bottom: 1px solid #2a2a45;
+        padding-bottom: 8px;
+      }
+      h2 {
+        font-size: 11px;
+        color: #6366f1;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 6px;
+      }
+
+      .card {
+        background: #1e1e32;
+        border: 1px solid #2a2a45;
+        border-radius: 8px;
+        padding: 12px;
+      }
+
+      .stat {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        margin: 4px 0;
+      }
+      .stat span:first-child {
+        color: #888;
+      }
+      .stat .val {
+        color: #a78bfa;
+        font-weight: bold;
+        font-size: 13px;
+      }
+      .stat .val.green {
+        color: #34d399;
+      }
+      .stat .val.yellow {
+        color: #fbbf24;
+      }
+
+      .control {
+        margin: 8px 0;
+      }
+      .control label {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #aaa;
+        margin-bottom: 4px;
+      }
+      .control label span {
+        color: #a78bfa;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #6366f1;
+        height: 4px;
+      }
+
+      button {
+        width: 100%;
+        padding: 8px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: bold;
+        letter-spacing: 1px;
+        transition: all 0.2s;
+      }
+      .btn-primary {
+        background: #6366f1;
+        color: white;
+      }
+      .btn-primary:hover {
+        background: #4f46e5;
+      }
+      .btn-danger {
+        background: #ef4444;
+        color: white;
+        margin-top: 4px;
+      }
+      .btn-danger:hover {
+        background: #dc2626;
+      }
+      .btn-secondary {
+        background: #2a2a45;
+        color: #a78bfa;
+        margin-top: 4px;
+      }
+      .btn-secondary:hover {
+        background: #353560;
+      }
+
+      canvas {
+        border: 1px solid #2a2a45;
+        border-radius: 4px;
+        image-rendering: pixelated;
+      }
+
+      #chart-canvas {
+        width: 100%;
+        height: 80px;
+        border-radius: 6px;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 10px;
+        font-weight: bold;
+      }
+      .badge-gen {
+        background: #312e81;
+        color: #a78bfa;
+      }
+      .badge-alive {
+        background: #064e3b;
+        color: #34d399;
+      }
+
+      .top-bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .nn-canvas {
+        width: 100%;
+        height: 120px;
+        border-radius: 6px;
+        background: #12121f;
+      }
+
+      .info-text {
+        font-size: 10px;
+        color: #555;
+        line-height: 1.5;
+      }
+
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #161625;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #2a2a45;
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sidebar">
+      <h1>🧠 Snake AI</h1>
+
+      <!-- Stats -->
+      <div class="card">
+        <h2>Estadísticas</h2>
+        <div class="top-bar" style="margin-bottom: 8px">
+          <span class="badge badge-gen">GEN <span id="gen-num">0</span></span>
+          <span class="badge badge-alive"
+            ><span id="alive-num">0</span> vivas</span
+          >
+        </div>
+        <div class="stat">
+          <span>Mejor score (global)</span
+          ><span class="val green" id="best-score">0</span>
+        </div>
+        <div class="stat">
+          <span>Mejor score (gen)</span
+          ><span class="val yellow" id="best-gen-score">0</span>
+        </div>
+        <div class="stat">
+          <span>Score promedio</span><span class="val" id="avg-score">0</span>
+        </div>
+        <div class="stat">
+          <span>Pasos promedio</span><span class="val" id="avg-steps">0</span>
+        </div>
+      </div>
+
+      <!-- Fitness chart -->
+      <div class="card">
+        <h2>Progreso (fitness)</h2>
+        <canvas id="chart-canvas" height="80"></canvas>
+      </div>
+
+      <!-- Best NN visualization -->
+      <div class="card">
+        <h2>Mejor red neuronal</h2>
+        <canvas class="nn-canvas" id="nn-canvas" height="120"></canvas>
+      </div>
+
+      <!-- Controls -->
+      <div class="card">
+        <h2>Genético</h2>
+        <div class="control">
+          <label>Población <span id="pop-val">100</span></label>
+          <input
+            type="range"
+            id="pop-size"
+            min="20"
+            max="300"
+            step="10"
+            value="100"
+          />
+        </div>
+        <div class="control">
+          <label>Mutación <span id="mut-val">5%</span></label>
+          <input
+            type="range"
+            id="mut-rate"
+            min="1"
+            max="50"
+            step="1"
+            value="5"
+          />
+        </div>
+        <div class="control">
+          <label>Elitismo <span id="elite-val">10%</span></label>
+          <input
+            type="range"
+            id="elite-rate"
+            min="5"
+            max="50"
+            step="5"
+            value="10"
+          />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Simulación</h2>
+        <div class="control">
+          <label>Velocidad <span id="speed-val">— Pausado —</span></label>
+          <input
+            type="range"
+            id="sim-speed"
+            min="-10"
+            max="120"
+            step="1"
+            value="0"
+          />
+        </div>
+        <p class="info-text">
+          &lt; 0 → 1 paso cada N frames (lento)<br />
+          = 0 → 1 paso por frame (~60 pasos/s)<br />
+          &gt; 0 → N pasos por frame (rápido)
+        </p>
+        <div class="control">
+          <label>Serpientes visibles <span id="vis-val">100%</span></label>
+          <input
+            type="range"
+            id="vis-snakes"
+            min="0"
+            max="100"
+            step="5"
+            value="100"
+          />
+        </div>
+        <div class="control">
+          <label>Max pasos <span id="steps-val">200</span></label>
+          <input
+            type="range"
+            id="max-steps"
+            min="50"
+            max="2000"
+            step="50"
+            value="200"
+          />
+        </div>
+        <div class="control">
+          <label>Grid size <span id="grid-val">20</span></label>
+          <input
+            type="range"
+            id="grid-size"
+            min="10"
+            max="30"
+            step="2"
+            value="20"
+          />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Red Neuronal</h2>
+        <div class="control">
+          <label>Neuronas ocultas <span id="hidden-val">12</span></label>
+          <input
+            type="range"
+            id="hidden-size"
+            min="4"
+            max="32"
+            step="2"
+            value="12"
+          />
+        </div>
+        <p class="info-text">
+          Inputs: 24 (8 rayos × 3 sensores)<br />Outputs: 4 direcciones<br />Activación:
+          ReLU + Softmax
+        </p>
+      </div>
+
+      <button class="btn-primary" id="btn-start">▶ INICIAR</button>
+      <button class="btn-secondary" id="btn-pause">⏸ PAUSAR</button>
+      <button class="btn-danger" id="btn-reset">↺ RESET</button>
+    </div>
+
+    <div id="main">
+      <canvas id="game-canvas"></canvas>
+      <p style="font-size: 11px; color: #444">
+        Mostrando la mejor serpiente de la generación actual
+      </p>
+    </div>
+
+    <script>
+      // ============================================================
+      // NEURAL NETWORK
+      // ============================================================
+      class NeuralNetwork {
+        constructor(inputSize, hiddenSize, outputSize) {
+          this.inputSize = inputSize;
+          this.hiddenSize = hiddenSize;
+          this.outputSize = outputSize;
+          this.w1 = this._randMatrix(hiddenSize, inputSize);
+          this.b1 = this._randArray(hiddenSize);
+          this.w2 = this._randMatrix(outputSize, hiddenSize);
+          this.b2 = this._randArray(outputSize);
+        }
+
+        _randMatrix(r, c) {
+          return Array.from({ length: r }, () =>
+            Array.from({ length: c }, () => (Math.random() * 2 - 1) * 0.5),
+          );
+        }
+        _randArray(n) {
+          return Array.from({ length: n }, () => (Math.random() * 2 - 1) * 0.5);
+        }
+
+        forward(inputs) {
+          // Hidden layer (ReLU)
+          const hidden = this.b1.map((b, i) => {
+            let sum = b;
+            for (let j = 0; j < this.inputSize; j++)
+              sum += this.w1[i][j] * inputs[j];
+            return Math.max(0, sum);
+          });
+          // Output layer (raw)
+          const output = this.b2.map((b, i) => {
+            let sum = b;
+            for (let j = 0; j < this.hiddenSize; j++)
+              sum += this.w2[i][j] * hidden[j];
+            return sum;
+          });
+          return output;
+        }
+
+        predict(inputs) {
+          const out = this.forward(inputs);
+          return out.indexOf(Math.max(...out));
+        }
+
+        // Flatten weights to array
+        getWeights() {
+          return [...this.w1.flat(), ...this.b1, ...this.w2.flat(), ...this.b2];
+        }
+
+        // Set weights from array
+        setWeights(weights) {
+          let idx = 0;
+          for (let i = 0; i < this.hiddenSize; i++)
+            for (let j = 0; j < this.inputSize; j++)
+              this.w1[i][j] = weights[idx++];
+          for (let i = 0; i < this.hiddenSize; i++) this.b1[i] = weights[idx++];
+          for (let i = 0; i < this.outputSize; i++)
+            for (let j = 0; j < this.hiddenSize; j++)
+              this.w2[i][j] = weights[idx++];
+          for (let i = 0; i < this.outputSize; i++) this.b2[i] = weights[idx++];
+        }
+
+        clone() {
+          const nn = new NeuralNetwork(
+            this.inputSize,
+            this.hiddenSize,
+            this.outputSize,
+          );
+          nn.setWeights([...this.getWeights()]);
+          return nn;
+        }
+      }
+
+      // ============================================================
+      // SNAKE AGENT
+      // ============================================================
+      const DIRS = [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ]; // up, right, down, left
+      const DIR8 = [
+        [0, -1],
+        [1, -1],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+        [-1, 1],
+        [-1, 0],
+        [-1, -1],
+      ];
+
+      class SnakeAgent {
+        constructor(grid, brain) {
+          this.grid = grid;
+          this.brain = brain;
+          this.reset();
+        }
+
+        reset() {
+          const mid = Math.floor(this.grid / 2);
+          this.body = [
+            [mid, mid],
+            [mid, mid + 1],
+            [mid, mid + 2],
+          ];
+          this.dir = 0; // up
+          this.alive = true;
+          this.score = 0;
+          this.steps = 0;
+          this.stepsWithoutFood = 0;
+          this.fitness = 0;
+          this.food = this._spawnFood();
+        }
+
+        _spawnFood() {
+          const occupied = new Set(this.body.map(([x, y]) => `${x},${y}`));
+          let fx, fy;
+          do {
+            fx = Math.floor(Math.random() * this.grid);
+            fy = Math.floor(Math.random() * this.grid);
+          } while (occupied.has(`${fx},${fy}`));
+          return [fx, fy];
+        }
+
+        _getInputs() {
+          const inputs = [];
+          const head = this.body[0];
+          const bodySet = new Set(
+            this.body.slice(1).map(([x, y]) => `${x},${y}`),
+          );
+
+          for (const [dx, dy] of DIR8) {
+            let wx = head[0] + dx,
+              wy = head[1] + dy,
+              dist = 1;
+            let foodFound = 0,
+              bodyFound = 0;
+            while (wx >= 0 && wx < this.grid && wy >= 0 && wy < this.grid) {
+              if (!foodFound && wx === this.food[0] && wy === this.food[1])
+                foodFound = 1 / dist;
+              if (!bodyFound && bodySet.has(`${wx},${wy}`))
+                bodyFound = 1 / dist;
+              wx += dx;
+              wy += dy;
+              dist++;
+            }
+            // Wall distance (normalized)
+            inputs.push(1 / dist);
+            inputs.push(foodFound);
+            inputs.push(bodyFound);
+          }
+          return inputs; // 24 inputs
+        }
+
+        step(maxSteps) {
+          if (!this.alive) return;
+
+          const inputs = this._getInputs();
+          const action = this.brain.predict(inputs);
+          // Prevent 180° turns
+          if (
+            (action === 0 && this.dir !== 2) ||
+            (action === 1 && this.dir !== 3) ||
+            (action === 2 && this.dir !== 0) ||
+            (action === 3 && this.dir !== 1)
+          ) {
+            this.dir = action;
+          }
+
+          const [dx, dy] = DIRS[this.dir];
+          const [hx, hy] = this.body[0];
+          const nx = hx + dx,
+            ny = hy + dy;
+
+          // Wall or self collision
+          if (
+            nx < 0 ||
+            nx >= this.grid ||
+            ny < 0 ||
+            ny >= this.grid ||
+            this.body.slice(0, -1).some(([x, y]) => x === nx && y === ny)
+          ) {
+            this.alive = false;
+            this.fitness = this._calcFitness();
+            return;
+          }
+
+          this.body.unshift([nx, ny]);
+
+          if (nx === this.food[0] && ny === this.food[1]) {
+            this.score++;
+            this.stepsWithoutFood = 0;
+            this.food = this._spawnFood();
+          } else {
+            this.body.pop();
+          }
+
+          this.steps++;
+          this.stepsWithoutFood++;
+
+          if (this.steps >= maxSteps || this.stepsWithoutFood >= maxSteps) {
+            this.alive = false;
+            this.fitness = this._calcFitness();
+          }
+        }
+
+        _calcFitness() {
+          // Reward food heavily, also reward surviving
+          return (
+            this.steps + (this.score > 0 ? Math.pow(2, this.score) * 500 : 0)
+          );
+        }
+      }
+
+      // ============================================================
+      // GENETIC ALGORITHM
+      // ============================================================
+      class GeneticAlgorithm {
+        constructor(config) {
+          this.config = config;
+          this.generation = 0;
+          this.bestFitness = 0;
+          this.bestBrain = null;
+          this.history = [];
+          this.population = this._createPopulation();
+        }
+
+        _createPopulation() {
+          return Array.from(
+            { length: this.config.popSize },
+            () =>
+              new SnakeAgent(
+                this.config.grid,
+                new NeuralNetwork(24, this.config.hidden, 4),
+              ),
+          );
+        }
+
+        _crossover(a, b) {
+          const wa = a.getWeights(),
+            wb = b.getWeights();
+          const point = Math.floor(Math.random() * wa.length);
+          return [...wa.slice(0, point), ...wb.slice(point)];
+        }
+
+        _mutate(weights) {
+          return weights.map((w) =>
+            Math.random() < this.config.mutRate
+              ? w + (Math.random() * 2 - 1) * 0.5
+              : w,
+          );
+        }
+
+        evolve() {
+          this.generation++;
+          const sorted = [...this.population].sort(
+            (a, b) => b.fitness - a.fitness,
+          );
+          const best = sorted[0];
+          const avgFitness = Math.round(
+            this.population.reduce((s, a) => s + a.fitness, 0) /
+              this.population.length,
+          );
+          const bestScore = Math.max(...this.population.map((a) => a.score));
+
+          if (best.fitness > this.bestFitness) {
+            this.bestFitness = best.fitness;
+            this.bestBrain = best.brain.clone();
+          }
+
+          this.history.push({
+            gen: this.generation,
+            fitness: best.fitness,
+            score: bestScore,
+            avg: avgFitness,
+          });
+          if (this.history.length > 100) this.history.shift();
+
+          const eliteCount = Math.max(
+            2,
+            Math.floor(this.config.popSize * this.config.eliteRate),
+          );
+          const elite = sorted.slice(0, eliteCount);
+
+          const newPop = [];
+          // Keep elite
+          for (const e of elite) {
+            const agent = new SnakeAgent(this.config.grid, e.brain.clone());
+            newPop.push(agent);
+          }
+          // Fill rest
+          while (newPop.length < this.config.popSize) {
+            const p1 = elite[Math.floor(Math.random() * eliteCount)];
+            const p2 = elite[Math.floor(Math.random() * eliteCount)];
+            const childWeights = this._mutate(
+              this._crossover(p1.brain, p2.brain),
+            );
+            const brain = new NeuralNetwork(24, this.config.hidden, 4);
+            brain.setWeights(childWeights);
+            newPop.push(new SnakeAgent(this.config.grid, brain));
+          }
+
+          this.population = newPop;
+        }
+
+        runGeneration(maxSteps) {
+          while (this.population.some((a) => a.alive)) {
+            for (const agent of this.population) agent.step(maxSteps);
+          }
+          this.evolve();
+        }
+
+        getBestAlive() {
+          return this.population.reduce(
+            (best, a) =>
+              a.fitness > best.fitness || a.score > best.score ? a : best,
+            this.population[0],
+          );
+        }
+      }
+
+      // ============================================================
+      // RENDERING
+      // ============================================================
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      function getConfig() {
+        return {
+          popSize: +document.getElementById("pop-size").value,
+          mutRate: +document.getElementById("mut-rate").value / 100,
+          eliteRate: +document.getElementById("elite-rate").value / 100,
+          speed: +document.getElementById("sim-speed").value,
+          visPercent: +document.getElementById("vis-snakes").value / 100,
+          maxSteps: +document.getElementById("max-steps").value,
+          grid: +document.getElementById("grid-size").value,
+          hidden: +document.getElementById("hidden-size").value,
+        };
+      }
+
+      let ga = null;
+      let running = false;
+      let rafId = null;
+      let cellSize = 20;
+      let frameCounter = 0;
+
+      function resizeCanvas() {
+        const cfg = getConfig();
+        const size = Math.min(
+          window.innerHeight - 100,
+          window.innerWidth - 340,
+        );
+        cellSize = Math.floor(size / cfg.grid);
+        canvas.width = cellSize * cfg.grid;
+        canvas.height = cellSize * cfg.grid;
+      }
+
+      function drawGrid(grid) {
+        ctx.fillStyle = "#0a0a14";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "#1a1a2e";
+        ctx.lineWidth = 0.5;
+        for (let i = 0; i <= grid; i++) {
+          ctx.beginPath();
+          ctx.moveTo(i * cellSize, 0);
+          ctx.lineTo(i * cellSize, grid * cellSize);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, i * cellSize);
+          ctx.lineTo(grid * cellSize, i * cellSize);
+          ctx.stroke();
+        }
+      }
+
+      function drawAgentBody(agent, isBest) {
+        const c = cellSize;
+        agent.body.forEach(([x, y], i) => {
+          const t = i / Math.max(agent.body.length - 1, 1);
+          if (isBest) {
+            ctx.fillStyle =
+              i === 0
+                ? "#a78bfa"
+                : `hsl(${250 - t * 50}, 70%, ${60 - t * 20}%)`;
+            ctx.shadowColor = i === 0 ? "#a78bfa" : "transparent";
+            ctx.shadowBlur = i === 0 ? 10 : 0;
+            ctx.fillRect(x * c + 1, y * c + 1, c - 2, c - 2);
+          } else {
+            // Ghost snakes: just head color, no glow
+            ctx.fillStyle = i === 0 ? "#7c3aed" : "#3730a3";
+            ctx.fillRect(x * c + 2, y * c + 2, c - 4, c - 4);
+          }
+        });
+        ctx.shadowBlur = 0;
+      }
+
+      function drawAllAgents(agents, grid, cfg) {
+        drawGrid(grid);
+
+        // Find best alive: highest score, tie-break by steps
+        const alive = agents.filter((a) => a.alive);
+        const bestAlive =
+          alive.length > 0
+            ? alive.reduce(
+                (b, a) =>
+                  a.score > b.score ||
+                  (a.score === b.score && a.steps > b.steps)
+                    ? a
+                    : b,
+                alive[0],
+              )
+            : null;
+
+        // Draw food only for the best alive (or last best if all dead)
+        const foodSource =
+          bestAlive ||
+          agents.reduce((b, a) => (a.score > b.score ? a : b), agents[0]);
+        if (foodSource) {
+          const [fx, fy] = foodSource.food;
+          ctx.globalAlpha = bestAlive ? 1 : 0.3;
+          ctx.fillStyle = "#ef4444";
+          ctx.shadowColor = "#ef4444";
+          ctx.shadowBlur = bestAlive ? 12 : 0;
+          ctx.fillRect(
+            fx * cellSize + 2,
+            fy * cellSize + 2,
+            cellSize - 4,
+            cellSize - 4,
+          );
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 1;
+        }
+
+        // Draw all ghost snakes (alive, not best)
+        ctx.globalAlpha = 0.13;
+        const ghosts = alive.filter((a) => a !== bestAlive);
+        const visCount = Math.floor(ghosts.length * cfg.visPercent);
+        for (let i = 0; i < visCount; i++) {
+          drawAgentBody(ghosts[i], false);
+        }
+        ctx.globalAlpha = 1;
+
+        // Draw best snake on top, full opacity
+        if (bestAlive) {
+          drawAgentBody(bestAlive, true);
+
+          // HUD
+          ctx.fillStyle = "#a78bfa";
+          ctx.font = `bold ${Math.max(10, cellSize)}px monospace`;
+          ctx.fillText(
+            `Score: ${bestAlive.score}  |  Alive: ${alive.length}/${agents.length}`,
+            4,
+            Math.max(12, cellSize),
+          );
+        } else {
+          ctx.fillStyle = "#444";
+          ctx.font = `bold ${Math.max(10, cellSize)}px monospace`;
+          ctx.fillText("Evolucionando...", 4, Math.max(12, cellSize));
+        }
+      }
+
+      function drawEmpty(grid) {
+        drawGrid(grid);
+      }
+
+      // NN visualization
+      function drawNN(brain) {
+        const c = document.getElementById("nn-canvas");
+        const ctx2 = c.getContext("2d");
+        const W = c.width,
+          H = c.height;
+        ctx2.clearRect(0, 0, W, H);
+        ctx2.fillStyle = "#12121f";
+        ctx2.fillRect(0, 0, W, H);
+
+        if (!brain) return;
+
+        const layers = [24, brain.hiddenSize, 4];
+        const maxN = Math.max(...layers);
+        const layerX = [0.15, 0.5, 0.85].map((f) => f * W);
+
+        const nodeY = (layer, i) => {
+          const n = layers[layer];
+          const spacing = Math.min(H / (n + 1), 10);
+          const total = n * spacing;
+          const startY = (H - total) / 2 + spacing / 2;
+          return startY + i * spacing;
+        };
+
+        // Connections (sample)
+        ctx2.lineWidth = 0.5;
+        for (let i = 0; i < Math.min(24, 8); i++) {
+          // sample connections
+          for (let j = 0; j < layers[1]; j++) {
+            const w = brain.w1[j][i];
+            ctx2.strokeStyle =
+              w > 0
+                ? `rgba(99,102,241,${Math.min(Math.abs(w), 1) * 0.3})`
+                : `rgba(239,68,68,${Math.min(Math.abs(w), 1) * 0.3})`;
+            ctx2.beginPath();
+            ctx2.moveTo(layerX[0], nodeY(0, i));
+            ctx2.lineTo(layerX[1], nodeY(1, j));
+            ctx2.stroke();
+          }
+        }
+        for (let i = 0; i < layers[1]; i++) {
+          for (let j = 0; j < 4; j++) {
+            const w = brain.w2[j][i];
+            ctx2.strokeStyle =
+              w > 0
+                ? `rgba(99,102,241,${Math.min(Math.abs(w), 1) * 0.3})`
+                : `rgba(239,68,68,${Math.min(Math.abs(w), 1) * 0.3})`;
+            ctx2.beginPath();
+            ctx2.moveTo(layerX[1], nodeY(1, i));
+            ctx2.lineTo(layerX[2], nodeY(2, j));
+            ctx2.stroke();
+          }
+        }
+
+        // Nodes
+        const colors = ["#6366f1", "#34d399", "#ef4444"];
+        const labels = ["Input\n(24)", "Hidden", "Output\n(4)"];
+        layers.forEach((n, li) => {
+          for (let i = 0; i < n; i++) {
+            ctx2.beginPath();
+            ctx2.arc(layerX[li], nodeY(li, i), Math.min(3, 4), 0, Math.PI * 2);
+            ctx2.fillStyle = colors[li];
+            ctx2.fill();
+          }
+          ctx2.fillStyle = "#666";
+          ctx2.font = "9px monospace";
+          ctx2.textAlign = "center";
+          ctx2.fillText(labels[li].split("\n")[0], layerX[li], H - 2);
+        });
+      }
+
+      // Chart
+      function drawChart() {
+        if (!ga) return;
+        const c = document.getElementById("chart-canvas");
+        const ctx3 = c.getContext("2d");
+        const W = c.width,
+          H = c.height;
+        ctx3.clearRect(0, 0, W, H);
+        ctx3.fillStyle = "#12121f";
+        ctx3.fillRect(0, 0, W, H);
+
+        const data = ga.history;
+        if (data.length < 2) return;
+
+        const maxFit = Math.max(...data.map((d) => d.fitness), 1);
+
+        const drawLine = (key, color) => {
+          ctx3.beginPath();
+          ctx3.strokeStyle = color;
+          ctx3.lineWidth = 1.5;
+          data.forEach((d, i) => {
+            const x = (i / (data.length - 1)) * W;
+            const y = H - (d[key] / maxFit) * (H - 4) - 2;
+            i === 0 ? ctx3.moveTo(x, y) : ctx3.lineTo(x, y);
+          });
+          ctx3.stroke();
+        };
+
+        drawLine("avg", "#2a2a5a");
+        drawLine("fitness", "#6366f1");
+      }
+
+      // Stats
+      function updateStats() {
+        if (!ga) return;
+        const h = ga.history;
+        const last = h[h.length - 1];
+        document.getElementById("gen-num").textContent = ga.generation;
+        document.getElementById("alive-num").textContent = ga.population.filter(
+          (a) => a.alive,
+        ).length;
+
+        const bestEver = h.length > 0 ? Math.max(...h.map((d) => d.score)) : 0;
+        const curBestScore = Math.max(...ga.population.map((a) => a.score), 0);
+        document.getElementById("best-score").textContent =
+          `${curBestScore} 🏆${bestEver}`;
+
+        if (last) {
+          document.getElementById("best-gen-score").textContent = last.score;
+          document.getElementById("avg-score").textContent = (
+            ga.population.reduce((s, a) => s + a.score, 0) /
+            ga.population.length
+          ).toFixed(1);
+          document.getElementById("avg-steps").textContent = Math.round(
+            ga.population.reduce((s, a) => s + a.steps, 0) /
+              ga.population.length,
+          );
+        }
+      }
+
+      // ============================================================
+      // CONTROLS
+      // ============================================================
+      const sliders = [
+        ["pop-size", "pop-val", (v) => v],
+        ["mut-rate", "mut-val", (v) => v + "%"],
+        ["elite-rate", "elite-val", (v) => v + "%"],
+        [
+          "sim-speed",
+          "speed-val",
+          (v) => {
+            const n = +v;
+            if (n < 0) return `1 paso / ${1 + Math.abs(n)} frames`;
+            if (n === 0) return `1 paso / frame`;
+            return `${n} pasos / frame`;
+          },
+        ],
+        ["vis-snakes", "vis-val", (v) => v + "%"],
+        ["max-steps", "steps-val", (v) => v],
+        ["grid-size", "grid-val", (v) => v],
+        ["hidden-size", "hidden-val", (v) => v],
+      ];
+      sliders.forEach(([id, valId, fmt]) => {
+        const el = document.getElementById(id);
+        el.addEventListener("input", () => {
+          document.getElementById(valId).textContent = fmt(el.value);
+        });
+      });
+
+      document.getElementById("btn-start").addEventListener("click", () => {
+        const cfg = getConfig();
+        if (!ga) {
+          ga = new GeneticAlgorithm(cfg);
+          resizeCanvas();
+        }
+        running = true;
+        document.getElementById("btn-start").textContent = "⚡ ENTRENANDO...";
+        document.getElementById("btn-pause").textContent = "⏸ PAUSAR";
+      });
+
+      document.getElementById("btn-pause").addEventListener("click", () => {
+        running = !running;
+        document.getElementById("btn-pause").textContent = running
+          ? "⏸ PAUSAR"
+          : "▶ CONTINUAR";
+      });
+
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        running = false;
+        ga = null;
+        const cfg = getConfig();
+        resizeCanvas();
+        drawGrid(cfg.grid);
+        document.getElementById("btn-start").textContent = "▶ INICIAR";
+        document.getElementById("btn-pause").textContent = "⏸ PAUSAR";
+        [
+          "gen-num",
+          "alive-num",
+          "best-score",
+          "best-gen-score",
+          "avg-score",
+          "avg-steps",
+        ].forEach((id) => {
+          document.getElementById(id).textContent = "0";
+        });
+        const c = document.getElementById("chart-canvas");
+        c.getContext("2d").clearRect(0, 0, c.width, c.height);
+        drawNN(null);
+      });
+
+      // ============================================================
+      // SIMULATION LOOP — un único RAF, todos los agentes a la vez
+      // ============================================================
+
+      function mainLoop() {
+        if (!running || !ga) {
+          rafId = requestAnimationFrame(mainLoop);
+          return;
+        }
+
+        const cfg = getConfig();
+        const speed = cfg.speed; // -10..30
+        frameCounter++;
+
+        // Decide cuántos pasos dar este frame
+        let stepsThisFrame = 0;
+        if (speed <= 0) {
+          // Modo lento: 1 paso cada (1 + |speed|) frames
+          const everyN = 1 + Math.abs(speed);
+          if (frameCounter % everyN === 0) stepsThisFrame = 1;
+        } else {
+          // Modo rápido: N pasos por frame
+          stepsThisFrame = speed;
+        }
+
+        for (let s = 0; s < stepsThisFrame; s++) {
+          const anyAlive = ga.population.some((a) => a.alive);
+          if (!anyAlive) {
+            ga.evolve();
+            drawChart();
+            if (ga.bestBrain) drawNN(ga.bestBrain);
+          } else {
+            for (const agent of ga.population) agent.step(cfg.maxSteps);
+          }
+        }
+
+        // Siempre dibuja (para que el canvas se refresque incluso en modo lento)
+        drawAllAgents(ga.population, cfg.grid, cfg);
+        updateStats();
+
+        rafId = requestAnimationFrame(mainLoop);
+      }
+
+      // Init
+      resizeCanvas();
+      drawGrid(getConfig().grid);
+      requestAnimationFrame(mainLoop);
+    </script>
+  </body>
+</html>
